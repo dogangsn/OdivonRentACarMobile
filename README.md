@@ -1,56 +1,44 @@
-# Welcome to your Expo app 👋
+# Odivon Rent A Car — Personel mobil uygulaması
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Kiralama firması personelinin sahada kullandığı iOS/Android uygulaması. Expo (React Native) + TypeScript,
+web panelle aynı MainAPI (`https://mainapi.odivon.com/api/v1`) ve aynı Firebase Auth hesapları.
 
-## Get started
+Plan: https://claude.ai/artifact/At2yiwMjFHdrrYhF3qgKcG
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Çalıştırma
 
 ```bash
-npm run reset-project
+npm install
+npx expo start          # Expo Go veya development build ile QR kodu okut
+npm run typecheck
+npm run lint
+npm test
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Başka bir API ile denemek için: `EXPO_PUBLIC_API_BASE_URL=https://... npx expo start`.
 
-### Other setup steps
+## Yapı
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```
+src/app/            Expo Router ekranları
+  (auth)/login.tsx  Firebase e-posta/şifre girişi
+  (app)/            Sekmeler: Bugün, Rezervasyonlar, Araçlar, Müşteriler, Profil
+src/api/            fetch istemcisi ({success,data} açma, hata eşleme), MainAPI tipleri, TanStack Query hook'ları
+src/auth/           Firebase, oturum (Zustand), hata mesajları
+src/ui/             Tema (web paneldeki Tailwind renkleri, koyu tema) ve ortak bileşenler
+src/i18n/           Durum etiketleri (TR)
+src/lib/            Biçimlendirme (İstanbul saati), yardımcılar
+```
 
-## Learn more
+## Notlar
 
-To learn more about developing your project with Expo, look at the following resources:
+- Tipler `src/api/types.ts` içinde doğrudan MainAPI'nin `rentacar.types.ts` alan adlarıyla yazıldı.
+- MainAPI liste uçları en fazla 500 kayıt döner; sayfalama yok.
+- Her istekte `X-Client-Version` ve `X-Client-Platform` başlıkları gider.
+- Sürüm: `MAJOR.MINOR.<commit sayısı>` (web panelle aynı kural), EAS ile derlenirken ayarlanacak.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Yol haritası
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- Faz 1a (bu commit): giriş, şube seçimi, Bugün özeti, rezervasyon/araç/müşteri listeleri.
+- Faz 1b: teslim (check-out) ve iade sihirbazı, hasar fotoğrafı, imza. MainAPI'de detay uçları ve fotoğraf yükleme gerekiyor.
+- Faz 2: push bildirimleri (`@react-native-firebase/messaging`, development build), tahsilat, destek.

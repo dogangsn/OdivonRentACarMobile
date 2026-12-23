@@ -8,6 +8,13 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 2. If the CLI can't find docs for this SDK, use the major version of `expo` in `package.json` to fetch `https://docs.expo.dev/versions/v<major>.0.0/`.
 3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
 
+## Bu proje
+
+- Odivon Rent A Car personel uygulaması. Backend: AhmetAkif07/OdivonMainApi (NestJS, yanıtlar `{success,data}`); uç eklemeden önce oradaki `src/modules/rentacar` kodunu kontrol et.
+- Arayüz metinleri Türkçe. Renkler `src/ui/theme.ts` (web paneldeki Tailwind token'ları).
+- Doğrudan `main` üzerinde çalışılır; yeni branch veya PR açılmaz.
+- Bitirmeden önce: `npm run typecheck`, `npm run lint`, `npm test`.
+
 ## Navigation & Routing
 
 - Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
