@@ -1,0 +1,82 @@
+name: Android APK
+
+# main'e her push'ta (veya elle) test edilebilir bir Android APK derler ve
+# "apk-latest" sürümüne (GitHub Releases) yükler.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Bağımlılıklar
+        run: npm ci
+
+      - name: Kontroller
+        run: |
+          npm run typecheck
+          npm test -- --ci
+
+      - name: Sürüm numarası
+        id: version
+        run: |
+          COUNT=$(git rev-list --count HEAD)
+          echo "name=0.1.${COUNT}" >> "$GITHUB_OUTPUT"
+          echo "code=${COUNT}" >> "$GITHUB_OUTPUT"
+
+      - name: Native Android projesi (prebuild)
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+
+      - name: APK derle
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        env:
+          CI: 1
+          NODE_ENV: production
+
+      - name: APK'yı adlandır
+        run: cp android/app/build/outputs/apk/release/app-release.apk "odivon-rentacar-${{ steps.version.outputs.name }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: odivon-rentacar-apk
+          path: odivon-rentacar-*.apk
+          retention-days: 14
+
+      - name: apk-latest sürümünü güncelle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest odivon-rentacar-*.apk \
+            --title "Test APK ${{ steps.version.outputs.name }}" \
+            --notes "Commit ${GITHUB_SHA::7}. Debug anahtarıyla imzalı test sürümü; mağaza sürümü değildir." \
+            --prerelease
