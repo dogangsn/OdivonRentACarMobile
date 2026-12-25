@@ -1,15 +1,19 @@
-import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, View } from 'react-native';
 
-import { useDashboard, useLookups, useRentals, useReservations } from '@/api/rentacar';
+import { useDashboard, useLookups, useRentals, useReservations, useRentSession } from '@/api/rentacar';
 import { describeError } from '@/auth/errors';
+import { useSession } from '@/auth/session-store';
 import { rentalStatus, reservationStatus } from '@/i18n/labels';
-import { formatMoney, formatTime, isToday } from '@/lib/format';
-import { Badge, Body, Card, Muted, Row, StateView, Title } from '@/ui/components';
-import { font, space, useTheme } from '@/ui/theme';
+import { formatLongDate, formatMoney, formatTime, isToday } from '@/lib/format';
+import { Avatar, Badge, Card, KpiCard, ListCard, PageHeader, Plate, SectionHeader, Skeleton, StateView, TimeBox, Txt } from '@/ui/components';
+import { Screen } from '@/ui/screen';
+import { space } from '@/ui/theme';
 
 export default function TodayScreen() {
-  const t = useTheme();
+  const profile = useSession((state) => state.profile);
+  const branchId = useSession((state) => state.branchId);
+  const session = useRentSession(true);
   const dashboard = useDashboard();
   const reservations = useReservations();
   const rentals = useRentals();
@@ -30,62 +34,84 @@ export default function TodayScreen() {
     void Promise.all([dashboard.refetch(), reservations.refetch(), rentals.refetch()]);
   };
   const error = dashboard.error ?? reservations.error ?? rentals.error;
-
-  if (error && !dashboard.data) return <StateView error={describeError(error)} onRetry={refresh} />;
-
   const stats = dashboard.data;
+  const name = profile?.displayName || profile?.email?.split('@')[0] || '';
+  const branchName = branchId ? session.data?.branches.find((b) => b.id === branchId)?.name : 'Tüm şubeler';
+
   return (
-    <ScrollView contentContainerStyle={{ paddingVertical: space.lg, gap: space.lg }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.primary} />}>
-      <View style={styles.stats}>
-        <Stat label="Müsait araç" value={stats ? `${stats.available}/${stats.vehicles}` : '–'} />
-        <Stat label="Kirada" value={stats ? String(stats.rented) : '–'} />
-        <Stat label="Geciken iade" value={stats ? String(stats.overdueRentals) : '–'} danger={!!stats?.overdueRentals} />
-        <Stat label="Bugünkü tahsilat" value={stats ? formatMoney(stats.todayRevenue) : '–'} />
+    <Screen refreshing={refreshing} onRefresh={refresh}>
+      <PageHeader
+        eyebrow={`Bugünün operasyonu · ${formatLongDate(new Date(now || 0))}`}
+        title={name ? `Merhaba, ${name.split(' ')[0]}` : 'Merhaba'}
+        subtitle={`${profile?.tenantName ?? 'Odivon Rent A Car'} · ${branchName ?? 'Şube'}`}
+        right={
+          <Pressable accessibilityRole="button" accessibilityLabel="Profil ve şube seçimi" onPress={() => router.navigate('/profil')}>
+            <Avatar name={name || 'O'} size={44} />
+          </Pressable>
+        }
+      />
+
+      {error && !stats ? <StateView error={describeError(error)} onRetry={refresh} /> : null}
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+        <KpiCard label="Müsait / Toplam" value={stats ? String(stats.available) : '–'} suffix={stats ? `/ ${stats.vehicles}` : undefined} icon="car-sport" tone="primary"
+          footnote={stats ? `${stats.maintenance} araç bakımda` : ' '} />
+        <KpiCard label="Kiradaki araçlar" value={stats ? String(stats.rented) : '–'} icon="key" tone="success"
+          footnote={stats ? `Doluluk %${stats.utilizationRate.toLocaleString('tr-TR')}` : ' '} footTone="success" />
+        <KpiCard label="Bugünkü tahsilat" value={stats ? formatMoney(stats.todayRevenue) : '–'} icon="wallet" tone="purple" footnote="Kasa ve online" footTone="purple" />
+        <KpiCard label="Geciken iade" value={stats ? String(stats.overdueRentals) : '–'} icon="alert-circle" tone={stats?.overdueRentals ? 'danger' : 'neutral'}
+          footnote={stats ? `${stats.upcomingReservations} teslim bekliyor` : ' '} footTone="warning" />
       </View>
 
-      <Section title={`Bugünkü teslimler (${pickups.length})`} loading={reservations.isLoading} empty="Bugün teslim edilecek araç yok.">
-        {pickups.map((r) => (
-          <Row key={r.id} title={`${formatTime(r.pickupAt)} · ${lookups.customerName(r.customerId)}`} subtitle={lookups.vehicleLabel(r.vehicleId)} right={<Badge {...reservationStatus[r.status]} />} />
-        ))}
-      </Section>
+      <Card style={{ gap: space.md }}>
+        <SectionHeader icon="arrow-up-circle" tone="primary" title="Bugün teslim edilecek" subtitle={`${pickups.length} araç planlandı`} />
+        {reservations.isLoading ? <Skeleton rows={2} /> : pickups.length ? pickups.map((r) => {
+          const v = lookups.vehicle(r.vehicleId);
+          return (
+            <ListCard flat key={r.id}
+              leading={<TimeBox time={formatTime(r.pickupAt)} />}
+              title={lookups.customerName(r.customerId)}
+              chip={v ? <Plate value={v.plate} /> : undefined}
+              subtitle={v ? `${v.brand} ${v.model}` : undefined}
+              meta={`${r.price.rentalDays} gün · ${formatMoney(r.price.totalAmount)}`}
+              trailing={<Badge {...reservationStatus[r.status]} />} />
+          );
+        }) : <StateView empty="Bugün teslim edilecek araç yok." icon="checkmark-done-circle-outline" />}
+      </Card>
 
-      <Section title={`Bugünkü iadeler (${returns.length})`} loading={rentals.isLoading} empty="Bugün iade beklenen araç yok.">
-        {returns.map((r) => (
-          <Row key={r.id} title={`${formatTime(r.expectedReturnAt)} · ${lookups.customerName(r.customerId)}`} subtitle={lookups.vehicleLabel(r.vehicleId)} meta={`Sözleşme ${r.contractNumber}`} right={<Badge {...rentalStatus[r.status]} />} />
-        ))}
-      </Section>
+      <Card style={{ gap: space.md }}>
+        <SectionHeader icon="arrow-down-circle" tone="success" title="Bugün iade beklenen" subtitle={`${returns.length} araç bekleniyor`} />
+        {rentals.isLoading ? <Skeleton rows={2} /> : returns.length ? returns.map((r) => {
+          const v = lookups.vehicle(r.vehicleId);
+          return (
+            <ListCard flat key={r.id}
+              leading={<TimeBox time={formatTime(r.expectedReturnAt)} tone="success" />}
+              title={lookups.customerName(r.customerId)}
+              chip={v ? <Plate value={v.plate} /> : undefined}
+              subtitle={`Sözleşme ${r.contractNumber}`}
+              trailing={<Badge {...rentalStatus[r.status]} />} />
+          );
+        }) : <StateView empty="Bugün iade beklenen araç yok." icon="checkmark-done-circle-outline" />}
+      </Card>
 
       {overdue.length ? (
-        <Section title={`Gecikenler (${overdue.length})`}>
-          {overdue.map((r) => (
-            <Row key={r.id} title={lookups.customerName(r.customerId)} subtitle={lookups.vehicleLabel(r.vehicleId)} meta={`Sözleşme ${r.contractNumber}`} right={<Badge label="Gecikmede" tone="danger" />} />
-          ))}
-        </Section>
+        <Card style={{ gap: space.md }}>
+          <SectionHeader icon="warning" tone="danger" title="Gecikenler" subtitle={`${overdue.length} kiralama iade tarihini geçti`} />
+          {overdue.map((r) => {
+            const v = lookups.vehicle(r.vehicleId);
+            return (
+              <ListCard flat key={r.id}
+                leading={<TimeBox time={`${Math.max(1, Math.floor((now - Date.parse(r.expectedReturnAt)) / 86_400_000))} g`} tone="danger" />}
+                title={lookups.customerName(r.customerId)}
+                chip={v ? <Plate value={v.plate} /> : undefined}
+                subtitle={`Sözleşme ${r.contractNumber}`}
+                trailing={<Badge label="Gecikmede" tone="danger" />} />
+            );
+          })}
+        </Card>
       ) : null}
-    </ScrollView>
+
+      <Txt variant="caption" tone="subtle" style={{ textAlign: 'center' }}>Yenilemek için aşağı çek</Txt>
+    </Screen>
   );
 }
-
-function Stat({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
-  const t = useTheme();
-  return (
-    <Card style={styles.stat}>
-      <Muted>{label}</Muted>
-      <Body style={{ fontSize: font.heading, fontWeight: '700', color: danger ? t.danger : t.text }}>{value}</Body>
-    </Card>
-  );
-}
-
-function Section({ title, loading, empty, children }: { title: string; loading?: boolean; empty?: string; children: ReactNode[] }) {
-  return (
-    <View style={{ gap: space.sm }}>
-      <View style={{ paddingHorizontal: space.lg }}><Title>{title}</Title></View>
-      {loading ? <StateView loading /> : children.length ? children : <StateView empty={empty} />}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg },
-  stat: { flexGrow: 1, flexBasis: '45%', gap: space.xs },
-});

@@ -14,3 +14,6 @@ export const formatKm = (km: number) => `${new Intl.NumberFormat('tr-TR').format
 export const istanbulDay = (value: Date | string) => dayKey.format(typeof value === 'string' ? new Date(value) : value);
 
 export const isToday = (iso: string, now = new Date()) => istanbulDay(iso) === istanbulDay(now);
+
+const longDate = new Intl.DateTimeFormat('tr-TR', { timeZone: TZ, day: 'numeric', month: 'long', weekday: 'long' });
+export const formatLongDate = (date: Date) => longDate.format(date);

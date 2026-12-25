@@ -1,9 +1,11 @@
-jest.mock('expo-constants', () => ({ expoConfig: { version: '1.2.3', extra: { apiBaseUrl: 'https://api.test/v1' } } }));
-
+/// <reference types="jest" />
 import { ApiError, api, setTokenProvider } from '@/api/client';
 
+// jest.mock çağrıları importlardan önce çalışacak şekilde yukarı taşınır.
+jest.mock('expo-constants', () => ({ expoConfig: { version: '1.2.3', extra: { apiBaseUrl: 'https://api.test/v1' } } }));
+
 const fetchMock = jest.fn();
-global.fetch = fetchMock as unknown as typeof fetch;
+globalThis.fetch = fetchMock as unknown as typeof fetch;
 
 function respond(status: number, body: unknown) {
   fetchMock.mockResolvedValueOnce({ ok: status < 400, status, json: async () => body });

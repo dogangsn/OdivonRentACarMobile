@@ -1,3 +1,4 @@
+/// <reference types="jest" />
 import { istanbulDay, isToday } from '@/lib/format';
 
 describe('format', () => {

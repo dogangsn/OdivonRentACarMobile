@@ -1,11 +1,13 @@
-import { ScrollView, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Pressable, View } from 'react-native';
 
 import { useRentSession } from '@/api/rentacar';
 import { useSession } from '@/auth/session-store';
 import { appVersion } from '@/config/env';
 import { roleLabel } from '@/i18n/labels';
-import { Body, Button, Card, Muted, Title } from '@/ui/components';
-import { space, useTheme } from '@/ui/theme';
+import { Avatar, Badge, Button, Card, IconBadge, PageHeader, SectionHeader, Skeleton, Txt } from '@/ui/components';
+import { Screen } from '@/ui/screen';
+import { radius, space, useTheme } from '@/ui/theme';
 
 export default function ProfileScreen() {
   const t = useTheme();
@@ -14,31 +16,48 @@ export default function ProfileScreen() {
   const setBranch = useSession((state) => state.setBranch);
   const logout = useSession((state) => state.logout);
   const session = useRentSession(true);
-  const allowed = (session.data?.branches ?? []).filter((b) => b.active && (session.data?.allBranches || session.data?.branchIds.includes(b.id)));
+  const data = session.data;
+  const allowed = (data?.branches ?? []).filter((b) => b.active && (data?.allBranches || data?.branchIds.includes(b.id)));
+  const options = [...(data?.allBranches || allowed.length > 1 ? [{ id: null, name: 'Tüm şubeler', detail: `${allowed.length} şube` }] : []),
+    ...allowed.map((b) => ({ id: b.id as string | null, name: b.name, detail: b.address || b.code }))];
+  const name = profile?.displayName || profile?.email?.split('@')[0] || '';
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
-      <Card>
-        <Title>{profile?.displayName || profile?.email}</Title>
-        {profile?.tenantName ? <Body>{profile.tenantName}</Body> : null}
-        <Muted>{roleLabel[profile?.role ?? ''] ?? profile?.role}</Muted>
-      </Card>
+    <Screen>
+      <PageHeader eyebrow="Hesap" title="Profil" />
 
-      <Card>
-        <Title>Şube</Title>
-        <Muted>Listeler seçili şubeye göre süzülür.</Muted>
-        <View style={{ gap: space.sm }}>
-          {(session.data?.allBranches || allowed.length > 1) ? (
-            <Button label={branchId === null ? '✓ Tüm şubeler' : 'Tüm şubeler'} variant={branchId === null ? 'primary' : 'ghost'} onPress={() => setBranch(null)} />
-          ) : null}
-          {allowed.map((b) => (
-            <Button key={b.id} label={branchId === b.id ? `✓ ${b.name}` : b.name} variant={branchId === b.id ? 'primary' : 'ghost'} onPress={() => setBranch(b.id)} />
-          ))}
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+        <Avatar name={name || 'O'} size={56} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Txt variant="h2" numberOfLines={1}>{name}</Txt>
+          <Txt variant="muted" numberOfLines={1}>{profile?.email}</Txt>
+          <View style={{ flexDirection: 'row', gap: space.sm, marginTop: 2 }}>
+            <Badge label={roleLabel[profile?.role ?? ''] ?? profile?.role ?? ''} tone="purple" dot={false} />
+          </View>
         </View>
       </Card>
 
-      <Button label="Çıkış yap" variant="danger" onPress={logout} />
-      <Muted style={{ textAlign: 'center', color: t.textMuted }}>Sürüm {appVersion}</Muted>
-    </ScrollView>
+      <Card style={{ gap: space.md }}>
+        <SectionHeader icon="business" tone="info" title="Çalışılan şube" subtitle="Listeler seçili şubeye göre süzülür" />
+        {session.isLoading ? <Skeleton rows={2} /> : options.map((o) => {
+          const selected = branchId === o.id;
+          return (
+            <Pressable key={o.id ?? 'all'} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => setBranch(o.id)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: 12, borderRadius: radius.md, borderWidth: 1,
+                borderColor: selected ? t.tones.primary.border : t.border, backgroundColor: selected ? t.tones.primary.bg : t.surface }}>
+              <IconBadge icon={o.id ? 'location' : 'layers'} tone={selected ? 'primary' : 'neutral'} size={36} />
+              <View style={{ flex: 1 }}>
+                <Txt variant="title">{o.name}</Txt>
+                {o.detail ? <Txt variant="caption" numberOfLines={1}>{o.detail}</Txt> : null}
+              </View>
+              <Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={selected ? t.tones.primary.solid : t.textSubtle} />
+            </Pressable>
+          );
+        })}
+      </Card>
+
+      <Button label="Çıkış yap" icon="log-out-outline" variant="danger" onPress={logout} />
+      <Txt variant="caption" tone="subtle" style={{ textAlign: 'center' }}>Odivon Rent A Car · Sürüm {appVersion}</Txt>
+    </Screen>
   );
 }
