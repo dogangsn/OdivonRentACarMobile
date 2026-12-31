@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/auth/errors';
@@ -61,7 +61,7 @@ export default function LoginScreen() {
         <LinearGradient colors={['#4f46e5', '#7c3aed', '#9333ea']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.xxl }]}>
           <View style={styles.glow} />
           <View style={styles.logoRow}>
-            <View style={styles.logo}><Ionicons name="car-sport" size={22} color="#4f46e5" /></View>
+            <View style={styles.logo}><Image source={require('@/assets/images/logo-mark.png')} style={{ width: 42, height: 42 }} accessibilityIgnoresInvertColors /></View>
             <View>
               <Txt style={styles.brand}>Odivon</Txt>
               <Txt style={styles.brandSub}>Rent A Car</Txt>
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   hero: { paddingHorizontal: space.xl, paddingBottom: 72, overflow: 'hidden' },
   glow: { position: 'absolute', width: 260, height: 260, borderRadius: 130, right: -80, top: -60, backgroundColor: 'rgba(255,255,255,0.12)' },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logo: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 48, height: 48, borderRadius: 14, backgroundColor: '#0b1120', alignItems: 'center', justifyContent: 'center' },
   brand: { color: '#fff', fontFamily: fonts.black, fontSize: 18, letterSpacing: -0.3 },
   brandSub: { color: 'rgba(255,255,255,0.8)', fontFamily: fonts.semibold, fontSize: 12 },
   heroTitle: { color: '#fff', fontFamily: fonts.black, fontSize: 30, lineHeight: 36, letterSpacing: -0.8, marginTop: space.xxl },
